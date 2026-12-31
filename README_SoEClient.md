@@ -169,3 +169,21 @@ Connect to a device with local echo enabled, hiding the UI bars:
 ```bash
 python serial_client_0.0.8_LinWin.py -H 10.0.0.5 -p 2000 --notui --echo
 ```
+
+## 8. Screenshots
+
+### 1. Interactive Cisco C1700 TUI (`--color --count --secauto`)
+Colored header and bottom status bars showing `SEC(A)` TLS status, local/remote endpoints, server serial line parameters, and live `IN`/`OUT` counters.
+![SoE Client Interactive TUI](screenshots/client_tui_cisco.png)
+
+### 2. Monochrome TUI without Top Header (`--nohead --count`)
+Maximizes the terminal viewport by hiding the top header while keeping the inverse-video bottom status bar.
+![SoE Client Monochrome No-Header](screenshots/client_mono_nohead.png)
+
+### 3. Server Parameter Query (`--ask`)
+Queries the server's SoE version and attached serial line configuration without opening an interactive console.
+![SoE Client Ask Mode](screenshots/client_ask.png)
+
+### 4. Scripted / Piped Mode (`--notui --wait 2`)
+Reads commands from standard input (`LF` -> `CR` translated automatically) and prints the router response directly to stdout.
+![SoE Client Piped Mode](screenshots/client_batch_pipe.png)

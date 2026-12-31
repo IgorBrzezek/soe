@@ -255,3 +255,21 @@ python3 serial_server_0.0.8_LinWin.py \
 ```bash
 python serial_server_0.0.8_LinWin.py --cfgfile ./mysettings.conf
 ```
+
+## Screenshots
+
+### 1. Colored TUI with ASCII Transfer Monitor (`--color --count --showtransfer ascii,all --secauto`)
+Shows the top active header, TLS startup and authentication events, live Cisco C1700 output in the `DATA TRANSFER MONITOR`, and the bottom connection status bar with byte counters.
+![SoE Server Colored TUI](screenshots/server_tui_cisco.png)
+
+### 2. Hexadecimal Data Monitor (`--showtransfer hex,all --color --count`)
+Displays transmitted serial bytes in hexadecimal format for low-level protocol or framing diagnostics.
+![SoE Server Hex Monitor](screenshots/server_hex_monitor.png)
+
+### 3. Monochrome TUI (`--mono --count`)
+High-contrast inverse-video headers and status bar for monochrome terminals or accessibility.
+![SoE Server Monochrome TUI](screenshots/server_mono_tui.png)
+
+### 4. Standard Line Output Mode (`--notui --color --count`)
+Scrolling terminal log mode without split TUI panes, including clean per-session duration and byte-count summaries.
+![SoE Server Line Output](screenshots/server_notui_cli.png)

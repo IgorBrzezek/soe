@@ -233,3 +233,21 @@ Map the VM's COM1 to Named Pipe `\\.\pipe\DOSPipe`.
 ```bash
 python serial_bridge_0.0.8_LinWin.py -H 192.168.1.50 -p 5000 --ask
 ```
+
+## Screenshots
+
+### 1. Virtual PTY Port & ASCII Monitor (`--vport /tmp/ttySOE0 --color --count --showtransfer ascii,all`)
+Connects to an encrypted SoE Server, creates `/tmp/ttySOE0`, negotiates remote line parameters and keepalive, and displays live ASCII transfer frames.
+![SoE Bridge Colored TUI](screenshots/bridge_tui_vport.png)
+
+### 2. Hexadecimal Transfer Monitor (`--showtransfer hex,all --color --count`)
+Logs every byte relayed between the local virtual/physical serial port and remote server in hexadecimal format.
+![SoE Bridge Hex Monitor](screenshots/bridge_hex_monitor.png)
+
+### 3. Monochrome TUI (`--mono --count`)
+Forces inverse-video bars and monochrome text even when `color = True` is set in `soebridge.conf`.
+![SoE Bridge Monochrome TUI](screenshots/bridge_mono_tui.png)
+
+### 4. Server Query Mode (`--ask --notui`)
+Inspects the remote SoE Server version and serial parameters (`--ask`) before starting a persistent bridge session.
+![SoE Bridge Ask Mode](screenshots/bridge_ask_notui.png)

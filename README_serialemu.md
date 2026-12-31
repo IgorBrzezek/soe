@@ -191,3 +191,21 @@ These commands execute real OS commands on the host machine and return the outpu
 
 5.  **Status Line Artifacts:**
     *   The TUI handles `SIGWINCH` and terminal dimension changes automatically and uses no-wrap ANSI sequences (`\033[?7l`/`\033[?7h`) to prevent line wrapping artifacts.
+
+## Screenshots
+
+### 1. Colored TUI Status Bar (`--vport /tmp/ttyEMU0 --tui --count`)
+Shows virtual PTY creation, active client connection status (`CONNECTED`), simulated hostname, serial framing, and live `IN`/`OUT` byte counters.
+![Serial Emulator Colored TUI](screenshots/emu_tui_connected.png)
+
+### 2. Interactive Cisco-like CLI Session
+Demonstrates `show version`, `enable`, `configure terminal`, `hostname`, `Ctrl-Z`, and `show system-uptime` mapped via `emu_commands.txt`.
+![Serial Emulator Interactive CLI](screenshots/emu_console_ios.png)
+
+### 3. Monochrome TUI (`--mono --count`)
+Inverse-video bottom status bar designed for high contrast and terminals with limited color support.
+![Serial Emulator Monochrome TUI](screenshots/emu_mono_tui.png)
+
+### 4. Console & Debug Mode (`--notui --debug`)
+Line-by-line diagnostic output showing resolved configuration values, virtual port creation, and received input byte buffers.
+![Serial Emulator Debug Mode](screenshots/emu_notui_debug.png)

@@ -171,6 +171,16 @@ python serial_server_0.0.8_LinWin.py --port 10001 --comport COM1 --baud 9600 --l
 python serial_server_0.0.8_LinWin.py --port 10001 --namedpipe MyPipe
 ```
 
+#### Screenshots
+1. **Colored TUI & ASCII Data Monitor (`--color --count --showtransfer ascii,all --secauto`):** Top header, system log, live Cisco C1700 ASCII stream, and bottom status bar with byte counters.  
+   ![SoE Server Colored TUI](screenshots/server_tui_cisco.png)
+2. **Hexadecimal Data Transfer Monitor (`--showtransfer hex,all --color --count`):** Real-time byte-by-byte hex inspection of transmitted serial data.  
+   ![SoE Server Hex Monitor](screenshots/server_hex_monitor.png)
+3. **Monochrome TUI (`--mono --count`):** High-contrast inverse-video status bars for monochrome or legacy terminals.  
+   ![SoE Server Monochrome TUI](screenshots/server_mono_tui.png)
+4. **Line Output Mode (`--notui --color --count`):** Plain scrolling console logs with session duration and IN/OUT transfer summary.  
+   ![SoE Server Line Output](screenshots/server_notui_cli.png)
+
 ---
 
 ### 2. **SoE Client** (`serial_client_0.0.8_LinWin.py`)
@@ -194,6 +204,16 @@ python serial_client_0.0.8_LinWin.py -H 192.168.1.10 -p 10001 --secauto
 # Scripted command execution
 printf "show version\n" | python serial_client_0.0.8_LinWin.py -H 192.168.1.10 -p 10001 --notui --wait 3
 ```
+
+#### Screenshots
+1. **Interactive Cisco C1700 Session (`--color --count --secauto`):** Colored top/bottom bars, TLS encryption indicator `SEC(A)`, and live router console output.  
+   ![SoE Client Interactive TUI](screenshots/client_tui_cisco.png)
+2. **Monochrome TUI without Header (`--nohead --count`):** Full terminal viewport with a bottom inverse-video status bar showing `show ip interface brief` output.  
+   ![SoE Client Monochrome No-Header](screenshots/client_mono_nohead.png)
+3. **Server Query Mode (`--ask`):** Queries server version and remote serial port parameters without starting an interactive session.  
+   ![SoE Client Ask Mode](screenshots/client_ask.png)
+4. **Scripted / Piped Mode (`--notui --wait 2`):** Sends commands from standard input and prints router output cleanly to stdout for automation.  
+   ![SoE Client Piped Mode](screenshots/client_batch_pipe.png)
 
 ---
 
@@ -219,6 +239,16 @@ python serial_bridge_0.0.8_LinWin.py -H 192.168.1.10 -p 10001 --namedpipe COM2 -
 ```
 See [README_Windows.md](README_Windows.md) for the step-by-step Windows PuTTY & Named Pipe guide.
 
+#### Screenshots
+1. **Virtual PTY & ASCII Monitor (`--vport /tmp/ttySOE0 --color --count --showtransfer ascii,all`):** Shows handshake negotiation, PTY link, live Cisco C1700 data flow, and byte counters.  
+   ![SoE Bridge Colored TUI](screenshots/bridge_tui_vport.png)
+2. **Hexadecimal Transfer Monitor (`--showtransfer hex,all --color --count`):** Displays raw hexadecimal bytes flowing between the local PTY and remote server.  
+   ![SoE Bridge Hex Monitor](screenshots/bridge_hex_monitor.png)
+3. **Monochrome TUI (`--mono --count`):** High-contrast inverse-video headers and transfer window without ANSI colors.  
+   ![SoE Bridge Monochrome TUI](screenshots/bridge_mono_tui.png)
+4. **Server Query Mode (`--ask --notui`):** Inspects remote server version and serial line configuration before bridging.  
+   ![SoE Bridge Ask Mode](screenshots/bridge_ask_notui.png)
+
 ---
 
 ### 4. **Serial Emulator** (`serial_emu.py`) (v0.0.8)
@@ -240,6 +270,16 @@ python3 serial_emu.py --vport /tmp/ttyEMU0 --tui
 # Simulate a device on a Windows Named Pipe
 python serial_emu.py --namedpipe device-sim --tui
 ```
+
+#### Screenshots
+1. **Colored TUI Status Bar (`--vport /tmp/ttyEMU0 --tui --count`):** Bottom status bar displaying port, serial format, simulated hostname, `CONNECTED` state, and `IN`/`OUT` counters.  
+   ![Serial Emulator Colored TUI](screenshots/emu_tui_connected.png)
+2. **Interactive Cisco-like CLI Session:** Demonstrates `show version`, `enable`, `configure terminal`, `hostname`, `Ctrl-Z`, and `show system-uptime` mapped via `emu_commands.txt`.  
+   ![Serial Emulator Interactive CLI](screenshots/emu_console_ios.png)
+3. **Monochrome TUI (`--mono --count`):** High-contrast inverse-video bottom status bar for monochrome terminals.  
+   ![Serial Emulator Monochrome TUI](screenshots/emu_mono_tui.png)
+4. **Console & Debug Output (`--notui --debug`):** Displays parsed runtime configuration, virtual PTY setup, and raw received byte diagnostics.  
+   ![Serial Emulator Debug Output](screenshots/emu_notui_debug.png)
 
 ---
 
