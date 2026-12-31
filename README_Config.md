@@ -1,9 +1,9 @@
 # Serial over Ethernet (SoE) Configuration Guide
 
 **Applicable Versions:**
-*   SoE Server v0.0.53+
-*   SoE Bridge v0.0.70+
-*   SoE Client v0.0.56+
+*   SoE Server v0.0.8+
+*   SoE Bridge v0.0.8+
+*   SoE Client v0.0.8+
 
 ## 1. Introduction
 
@@ -20,7 +20,7 @@ All three components (Server, Bridge, Client) support configuration files, thoug
 
 The configuration files use a standard, human-readable format.
 
-*   **Comments:** Any line starting with `#` is treated as a comment and ignored.
+*   **Comments:** Any line starting with `#` is treated as a comment and ignored. Inline comments must be preceded by whitespace (e.g., `pwd = secret  # my password`), so a `#` inside a value like `pwd = p#ss` is preserved.
 *   **Key-Value Pairs:** Settings are assigned using the equals sign (`=`).
     ```ini
     port = 10001
@@ -36,7 +36,7 @@ The configuration files use a standard, human-readable format.
 
 ## 3. SoE Server Configuration (`soeserver.conf`)
 
-The Server uses a standard INI-style parser.
+The Server uses a standard INI-style parser (`ConfigParser` with interpolation disabled, so `%` characters in passwords are safe).
 
 ### Loading Priority
 The Server looks for configuration files in this specific order. It loads the **first one found**:
@@ -53,13 +53,13 @@ The file is divided into sections, primarily `[DEFAULT]` for settings and `[COLO
 | :--- | :--- | :--- |
 | **Connection** | | |
 | `port` | Int | **Required.** TCP listening port. |
-| `address` | IP | Interface to bind to. Default: `0.0.0.0` (All). |
-| `keepalive` | Int | Protocol heartbeat interval in seconds. Default: `120`. |
+| `address` | IP | IPv4 or IPv6 address to bind to. Default: `0.0.0.0` (All IPv4). |
+| `keepalive` | Int | Protocol heartbeat interval in seconds (`0` = off). Default: `120`. |
 | **Serial Port** | | |
 | `comport` | String | Serial port (e.g., `COM1` or `/dev/ttyUSB0`). |
 | `namedpipe`| String | **(Windows Only)** Named Pipe name. |
-| `baud` | Int | Baud rate (e.g., `9600`, `115200`). |
-| `line` | String | Line params: Bits/Parity/Stop/Flow (e.g., `8N1N`). |
+| `baud` | Int | Baud rate (`50`–`4000000`, e.g., `9600`, `115200`). |
+| `line` | String | Line params: Bits/Parity/Stop/Flow (e.g., `8N1N`, flow `N/X/H/R/D`). |
 | **Security** | | |
 | `pwd` | String | Password required for clients. |
 | `secauto` | Bool | Enable SSL with auto-generated certificate. |
@@ -67,17 +67,23 @@ The file is divided into sections, primarily `[DEFAULT]` for settings and `[COLO
 | **Logging** | | |
 | `log` | Path | System log file. Append `,new` to rotate on start. |
 | `logmax` | Int | Max rotated log files to keep. |
+| `logsizemax` | Int | Max size of system log file in KB. |
 | `logdata` | Path | Raw binary traffic log file. |
+| `logdatamax` | Int | Max rotated data log files to keep. |
+| `logdatasizemax` | Int | Max size of data log file in KB. |
 | **Interface** | | |
 | `debug` | Bool | Enable verbose debug output. |
 | `color` | Bool | Enable ANSI colors. |
+| `mono` | Bool | Disable colors even if `color = true` is set. |
+| `count` | Bool | Show byte counters in the status line. |
 | `notui` | Bool | Disable the Text User Interface (simple stdout). |
+| `batch` | Bool | Suppress console output. |
 | `showtransfer` | String | Monitor traffic. Format: `[ascii|hex],[in|out|all]`. |
 
 #### `[COLORS]` Section
 You can customize the TUI colors here.
-*   **Values:** `RED`, `GREEN`, `YELLOW`, `BLUE`, `MAGENTA`, `CYAN`, `WHITE`.
-*   **Backgrounds:** `BG_RED`, `BG_BLUE`, etc.
+*   **Values:** `RED`, `GREEN`, `YELLOW`, `BLUE`, `MAGENTA`, `CYAN`, `WHITE`, `BOLD`, `INVERSE`.
+*   **Backgrounds:** `BG_BLACK`, `BG_RED`, `BG_GREEN`, `BG_YELLOW`, `BG_BLUE`, `BG_MAGENTA`, `BG_CYAN`, `BG_WHITE`.
 
 **Example:**
 ```ini
@@ -107,35 +113,39 @@ The Bridge also uses the INI-style parser and follows the same loading priority 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |
 | **Network** | | |
-| `host` | IP/DNS | **Required.** Remote Server Address. |
+| `host` | IP/DNS | **Required.** Remote Server Address (IPv4/IPv6/hostname). |
 | `port` | Int | **Required.** Remote Server Port. |
-| `keepalive` | Int | Heartbeat interval. Default: `30`. |
+| `keepalive` | Int | Heartbeat interval in seconds (`0` = off). Default: `30`. |
 | **Local Interface** | | *Choose One* |
-| `comport` | String | Physical serial port (e.g., `COM1`). |
+| `comport` | String | Physical serial port (e.g., `COM1`, `/dev/ttyUSB0`). |
+| `vport` | String | **(Linux/POSIX)** Create PTY virtual port (`auto` or symlink path e.g. `/tmp/ttySOE0`). |
 | `namedpipe` | String | **(Windows)** Named pipe (e.g., `VM_Pipe`). |
 | **Serial Params** | | |
-| `baud` | Int | Baud rate. |
-| `line` | String | Line params (e.g., `8N1N`). |
+| `baud` | Int | Baud rate (`50`–`4000000`). |
+| `line` | String | Line params (e.g., `8N1N`, flow `N/X/H/R/D`). |
 | **Security** | | |
 | `pwd` | String | Auth password. |
-| `secauto` | Bool | Enable SSL (Accept self-signed). |
+| `secauto` | Bool | Enable TLS 1.2+ (Accept self-signed). |
 | `sec` | String | Client cert paths: `cert.pem,key.pem`. |
-| **Interface** | | |
+| **Interface & Logging** | | |
+| `color` | Bool | Enable ANSI colors. |
+| `mono` | Bool | Disable colors even if `color = true` is set. |
+| `count` | Bool | Show byte counters in status line. |
 | `notui` | Bool | Disable TUI. |
 | `batch` | Bool | Silent mode (background service). |
 | `ask` | Bool | Query server info and exit. |
 
-The Bridge also supports the `[COLORS]` section identical to the Server.
+The Bridge also supports the `[COLORS]` section and `log`/`logdata`/`showtransfer` options.
 
 ---
 
 ## 5. SoE Client Configuration (`soeclient.conf`)
 
-**Note:** The Client uses a simplified configuration parser (v0.0.56+). It does **not** automatically look in `/etc/` or the current directory by default. You **must** specify the config file explicitly.
+**Note:** The Client uses a typed `key = value` configuration parser (v0.0.8+). It does **not** automatically look in `/etc/` or the current directory by default. You **must** specify the config file explicitly. Values are converted strictly according to each key's expected type (for example, `pwd = 1` remains the string `"1"`, while `port = abc` fails immediately with an error).
 
 ### Loading
 ```bash
-python serial_client_0.0.56_LinWin.py --cfgfile <path_to_file>
+python serial_client_0.0.8_LinWin.py --cfgfile <path_to_file>
 ```
 
 ### File Structure
@@ -143,9 +153,10 @@ The Client configuration file is a flat list of `key = value` pairs. While it ig
 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |
-| `host` | IP/DNS | **Required.** Remote Server Address. |
-| `port` | Int | **Required.** Remote Server Port. |
-| `keepalive` | Int | Heartbeat interval. |
+| `host` | IP/DNS | **Required.** Remote Server Address or hostname (IPv4/IPv6). |
+| `port` | Int | **Required.** Remote Server Port (`1`–`65535`). |
+| `keepalive` | Int | Heartbeat interval in seconds (`0` = off). Default: `60`. |
+| `wait` | Int | Scripting mode wait window in seconds after piped `stdin` EOF. Default: `2`. |
 | `pwd` | String | Auth password. |
 | `secauto` | Bool | Enable SSL/TLS. |
 | `sec` | String | Client certs (`cert,key`). |
@@ -180,9 +191,9 @@ echo = false
 
 3.  **Settings not applying**
     *   Check if you are overriding them with CLI arguments.
-    *   Check for typos in the config keys (e.g., `bauds` instead of `baud`).
+    *   Check startup warnings for typos in config keys (e.g., `unknown option 'bauds' (ignored)`).
     *   Ensure lines are not commented out (`#`).
 
 4.  **SSL Errors**
-    *   If using `secauto = true`, ensure `pwd` is also set (Server requirement).
     *   If using `sec`, ensure the paths to `.pem` files are absolute or correct relative to the script execution location.
+    *   Ensure both Server and Client/Bridge have SSL enabled (either `--secauto` or `--sec`).

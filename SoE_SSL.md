@@ -2,7 +2,7 @@
 
 This document provides a comprehensive manual on how to secure your **Serial over Ethernet (SoE)** connections using custom SSL/TLS certificates.
 
-While the `--secauto` option is convenient for quick tests (generating temporary self-signed certificates in memory), the `--sec` option allows for a robust, production-grade setup using persistent certificates and keys.
+While the `--secauto` option is convenient for quick tests (generating an ephemeral self-signed certificate loaded via a private temporary directory and deleted immediately), the `--sec` option allows for a robust, production-grade setup using persistent certificates and keys.
 
 ---
 
@@ -11,7 +11,7 @@ While the `--secauto` option is convenient for quick tests (generating temporary
 The `--sec CERT,KEY` option allows you to provide specific cryptographic files to the SoE application.
 
 *   **Persistence:** Your keys remain the same across restarts.
-*   **Encryption:** All traffic between the Server and Client/Bridge is encrypted using AES (or the best available cipher).
+*   **Encryption:** All traffic between the Server and Client/Bridge is encrypted using TLS 1.2+.
 *   **Privacy:** Prevents eavesdropping on the serial data stream.
 *   **Format:** The application expects **PEM-encoded** X.509 certificates and RSA private keys.
 
@@ -68,10 +68,7 @@ Use this if you need to submit a request to an internal CA, but for this manual,
 This is identical to the Linux method and is the least error-prone way to get PEM files on Windows.
 
 1.  Open **Git Bash**.
-2.  Navigate to your SoE folder:
-    ```bash
-    cd /c/soft_common/skrypty/serial_OK/
-    ```
+2.  Navigate to your SoE folder.
 3.  Run the OpenSSL command:
     ```bash
     openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem -sha256 -days 365 -nodes
@@ -111,14 +108,14 @@ The `--sec` argument requires **two file paths** separated by a **comma**, with 
 --sec PATH_TO_CERT,PATH_TO_KEY
 ```
 
-**Important:** You **must** also provide a password (`--pwd`) when using security modes. This adds an extra layer of authorization.
+**Recommendation:** Also provide a password (`--pwd`) when exposing a serial port over the network. This adds an authentication layer on top of TLS encryption.
 
 ### 1. Configuring the SoE Server
 The Server uses the certificate to prove its identity and encrypt the stream.
 
 **Linux Example:**
 ```bash
-python3 serial_server.py \
+python3 serial_server_0.0.8_LinWin.py \
   --port 10001 \
   --pwd mysecretpassword \
   --sec /etc/ssl/certs/cert.pem,/etc/ssl/private/key.pem
@@ -126,18 +123,18 @@ python3 serial_server.py \
 
 **Windows Example:**
 ```cmd
-python serial_server.py ^
+python serial_server_0.0.8_LinWin.py ^
   --port 10001 ^
   --pwd mysecretpassword ^
   --sec C:\Keys\cert.pem,C:\Keys\key.pem
 ```
 
 ### 2. Configuring the SoE Client / Bridge
-The Client/Bridge also supports loading certificates. In `0.0.x` versions of SoE, if you use `--sec` on the client, it loads these certificates to present them to the server (Mutual TLS) or simply to initialize the SSL context correctly.
+The Client/Bridge also supports loading certificates (`--sec`) or using standard TLS without local certificates (`--secauto`).
 
 **Client Example:**
 ```bash
-python serial_client.py \
+python serial_client_0.0.8_LinWin.py \
   -H 192.168.1.50 -p 10001 \
   --pwd mysecretpassword \
   --sec cert.pem,key.pem
@@ -145,7 +142,7 @@ python serial_client.py \
 
 **Bridge Example:**
 ```bash
-python serial_bridge.py \
+python serial_bridge_0.0.8_LinWin.py \
   -H 192.168.1.50 -p 10001 \
   --namedpipe MyPipe \
   --pwd mysecretpassword \
@@ -164,7 +161,7 @@ Instead of typing paths every time, put them in your config file.
 port = 10001
 pwd = securepassword
 # Note: Use full absolute paths to avoid "File not found" errors
-sec = c:\soft_common\certs\cert.pem,c:\soft_common\certs\key.pem
+sec = /etc/soe/certs/cert.pem,/etc/soe/certs/key.pem
 ```
 
 **soeclient.conf:**
@@ -179,10 +176,10 @@ sec = /home/user/certs/cert.pem,/home/user/certs/key.pem
 
 ## 7. Troubleshooting
 
-### Error: `FileNotFoundError` or `SSL Load Failure`
-*   **Cause:** Python cannot find the files specified.
-*   **Fix:** Ensure you are using **Absolute Paths** (e.g., `C:\Keys\cert.pem` instead of `cert.pem`).
-*   **Fix:** Ensure there are no spaces around the comma in the argument (Correct: `file1,file2`. Incorrect: `file1, file2`).
+### Error: `SSL file not found` or `SSL setup failed`
+*   **Cause:** Python cannot find the files specified or the PEM format is invalid.
+*   **Fix:** Ensure you are using valid paths (e.g., `/etc/soe/cert.pem` or `C:\Keys\cert.pem`).
+*   **Fix:** Ensure the format is `certfile,keyfile` with both files present.
 
 ### Error: `SSL Handshake Failed`
 *   **Cause:** Mismatch between Server and Client SSL modes.
@@ -190,6 +187,6 @@ sec = /home/user/certs/cert.pem,/home/user/certs/key.pem
 *   **Cause:** System clock skew.
 *   **Fix:** Ensure both computers have the correct time/date.
 
-### Error: `Password Required`
-*   **Cause:** You used `--sec` but forgot `--pwd`.
-*   **Fix:** The architecture requires a password for authorization when SSL is enabled. Add `--pwd YOURPASS`.
+### Error: `Invalid password`
+*   **Cause:** Client password does not match the Server's `--pwd` setting.
+*   **Fix:** Pass the matching `--pwd YOURPASS` (or set `pwd = ...` in the config file) on the client side.

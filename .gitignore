@@ -1,0 +1,27 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Temporary, backup, and runtime log files
+*.tmp
+*.temp
+*.bak
+*.log
+*.log.*
+!change.log
+p.md
+p.log
+
+# Temporary SSL artifacts
+temp.crt
+temp.key
+
+# OS and IDE files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/

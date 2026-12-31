@@ -1,0 +1,88 @@
+# Serial over Ethernet (SoE) - Change Log
+
+## [0.0.8] - 2026-12-24
+
+### SoE Server (`serial_server_0.0.8_LinWin.py`)
+- **Serial Port Configuration:**
+  - Applied all `--line` parameters (`DataBits` 5–8, `Parity` N/O/E/M/S, `StopBits` 1/2, `Flow` N/X/H/R/D including DSR/DTR) when opening `serial.Serial` (previously only `--baud` was passed).
+  - Broadened `--baud` validation to `50`–`4000000` (driver reports unsupported rates cleanly).
+  - Accepted lowercase `--line` values (normalized to uppercase).
+- **Protocol & Session Reliability:**
+  - Rewrote stream command parser (`extract_commands`) so protocol frames (`__#...#__`) glued to serial payload, combined back-to-back, or fragmented across TCP segments are processed cleanly without dropping serial data.
+  - Refactored per-session lifecycle (`run_session`) with a single `serial_to_socket` reader thread stopped via `threading.Event`, serialized socket writes (`send_locked`), stale serial input buffer flush on connect, 15s authentication timeout, and clean serial port reopen when hardware errors occur.
+  - Implemented periodic server `KEEPALIVE` transmission when `--keepalive > 0` (`--keepalive 0` disables it).
+  - Enabled `TCP_NODELAY` and `SO_KEEPALIVE`; added IPv6 bind/accept support for `-a`/`--address`.
+  - Deduplicated repeated client identification logs during handshake.
+- **Security & SSL:**
+  - Used constant-time password comparison (`hmac.compare_digest`) and allowed `#` and `%` inside passwords.
+  - Enforced TLS 1.2+ and moved `--secauto` certificate creation into a private temporary directory removed immediately after loading (no `temp.crt`/`temp.key` leftovers in the working directory).
+  - Validated `--sec CERT,KEY` format and file existence at startup; made `cryptography` required only when `--secauto` is used (including via config file).
+- **Configuration & CLI:**
+  - Implemented documented configuration lookup order: `--cfgfile`, `/etc/soe/soeserver.conf`, `./soeserver.conf`.
+  - Enabled loading `showtransfer` from config files, warned on unknown options or invalid values/colors, disabled `ConfigParser` interpolation, and allowed CLI overrides to replace mutually exclusive config values (`--comport`/`--namedpipe`, `--secauto`/`--sec`).
+  - Allowed `--mono` to override `--color` (and `color = True` in config files) consistently across TUI and logs.
+  - Added `--version` and replaced stderr suppression with `FriendlyArgumentParser`.
+- **UI, Signals & Logging:**
+  - Added `ui_lock` and `file_lock` for thread-safe TUI rendering and log rotation, scoped log rotation globs to matching base/extension, and validated log directories at startup.
+  - Added `BLUE`, `BOLD`, and full background color constants for `[COLORS]` customization.
+  - Made `SIGWINCH` resize handling signal-safe, handled `SIGTERM` cleanly, disabled line-wrapping on status bars (`\033[?7l`/`\033[?7h`), and set POSIX `cbreak` mode once with `atexit` restoration.
+
+### SoE Client (`serial_client_0.0.8_LinWin.py`)
+- **I/O Architecture & Terminal Safety:**
+  - Replaced multi-threaded socket/stdin handling with a single-threaded `select()` loop (`_io_loop`) so SSL sockets are never written concurrently and terminal raw mode/scrolling regions are always restored on exit.
+  - Returned proper process exit codes (`0` on normal exit, `1` on errors/invalid arguments/bad password) and removed Python tracebacks on connection failures.
+- **Protocol & Data Integrity:**
+  - Added `extract_commands` byte-stream framing and raw byte pass-through (`sys.stdout.buffer`) so split multi-byte UTF-8 sequences and ANSI escape sequences are never corrupted.
+  - Handled `__#SECERROR#__`, `__#IPBLOCKED#__`, `__#BADPWD#__`, and `__#DISCONNECT#__` cleanly; suppressed duplicate status redraws while inside an escape sequence and throttled status bar updates.
+- **Scripting Mode & CLI:**
+  - Added non-TTY / piped `stdin` support (automatic `LF` -> `CR` translation and configurable `--wait SEC` receive window after EOF).
+  - Added `--version`, `--keepalive 0` support, IPv6/DNS resolution via `socket.create_connection`, `TCP_NODELAY`, and `SO_KEEPALIVE`.
+  - Replaced `argparse` stderr hack with `FriendlyArgumentParser` and added full range/file validation for `--port`, `--keepalive`, `--wait`, and `--sec`.
+- **Configuration & TUI:**
+  - Rewrote config file parser (`read_config_file`) with strict per-key typing (`CONFIG_TYPES`) so string passwords like `"1"` or `"yes"` are not converted to booleans/ints, inline comments preserve `#` inside values, and unknown keys emit warnings.
+  - Guarded terminal size `(0, 0)` fallback, scrolling region margins, no-wrap status bars, and signal-safe `SIGWINCH`/`SIGTERM` flags.
+
+### SoE Bridge (`serial_bridge_0.0.8_LinWin.py`)
+- **Linux/POSIX Virtual Serial Port (`--vport`):**
+  - Added `--vport [PATH]` (default `auto` for `/dev/pts/N`, or a symlink path such as `/tmp/ttySOE0`) backed by a raw PTY (`tty.setraw`), allowing local terminal apps (`minicom`, `picocom`, `screen`) to connect directly to a remote SoE server. Keeps the PTY open across client detach/reattach cycles, writes non-blockingly so an unopened slave never freezes the bridge, and cleans up the symlink on exit.
+- **Protocol, Ask & Security Fixes:**
+  - Fixed `--ask` (previously `get_server_info_full_handshake()` was defined but never invoked), `--pwd` in RAW mode (previously skipped when `is_sec` was False), and TLS mode without mandatory `--pwd`.
+  - Replaced regex command stripping and non-blocking `SSLSocket` / multi-thread keepalive writes with `extract_commands()` stream framing and a single `select()` loop (blocking socket with `SOCKET_TIMEOUT`, `ssl.SSLSocket.pending()`, `TCP_NODELAY`, `SO_KEEPALIVE`, IPv6/DNS).
+  - Fixed the `elif` bug that ignored `ASK_CMD` whenever `GETVER_CMD` arrived in the same segment; added `GET_KA_TIMEOUT_CMD` reply (`__#MY_KA_TIMEOUT_...#__`) and proper process exit codes (`0`/`1`).
+- **Serial Port & Binary Logging:**
+  - Applied `M`/`S` parity and `N/X/H/R/D` flow control when opening physical serial ports, broadened baud validation (`50`–`4000000`), normalized `--line` to uppercase, normalized `--namedpipe` paths with optional `\\.\pipe\` prefix, and fixed `WriteFile`/`ConnectNamedPipe` `OVERLAPPED` handling for Windows Named Pipes.
+  - Fixed `--logdata` binary corruption (raw bytes are now preserved untouched instead of stripping `[...]` text and bytes > 126), protected writes with `file_lock`, and scoped log rotation globs by extension.
+- **Configuration, CLI & UI:**
+  - Implemented documented config lookup order (`--cfgfile`, `/etc/soe/soebridge.conf`, `./soebridge.conf`), `#`/`%`-safe passwords, unknown key/color warnings, `--mono` override, `FriendlyArgumentParser`, mutual exclusion handling across CLI/config overrides, signal-safe `SIGWINCH`/`SIGTERM`, no-wrap status bars, and single-setup POSIX `cbreak` keyboard handling.
+
+### Serial Emulator (`serial_emu.py`)
+- **Linux/POSIX Virtual Serial Port (`--vport`):**
+  - Added `--vport [PATH]` (default `auto` for `/dev/pts/N`, or a symlink path such as `/tmp/ttyEMU0`) alongside POSIX `COMx` PTY handling (`tty.setraw`), kept open cleanly across client detach/reattach cycles without a broken idle-disconnect timer, and removed non-blocking stall risk on unopened PTYs.
+  - Fixed `None.upper()` cleanup crash when shutting down without `--comport`.
+- **Console Input, Completion & Command Processing:**
+  - Replaced buggy chunk-level input parsing with sequential byte-by-byte processing (`_process_input_bytes`), fixing infinite `escape_buffer` growth breaking Up/Down arrow history, dropped commands in pasted multi-line buffers, duplicate prompts on `\r\n`, and `Ctrl-Z` not returning directly from `(config)#` to `#`.
+  - Redrew prompt + current input line after Tab multi-match listings, matched `builtin_commands` on exact/word boundaries while preserving argument case (e.g., `hostname`), and passed `stdin=subprocess.DEVNULL` to system commands so they never block on serial/terminal stdin.
+- **Transport, Configuration & CLI:**
+  - Applied full serial line settings (`5`–`8` data bits, `N/O/E/M/S` parity, `1/1.5/2` stop bits, `N/X/H/R/D` flow control) when opening physical serial ports, broadened baud validation (`50`–`4000000`), normalized `--namedpipe` paths with optional `\\.\pipe\` prefix, and used `FILE_FLAG_OVERLAPPED` + `OVERLAPPED` structures on `ReadFile`/`WriteFile` with `PeekNamedPipe` for Windows Named Pipes.
+  - Updated `load_config()` with `ConfigParser(interpolation=None, default_section="__CFG_NONE__")`, relative `--cmdfile` resolution (CWD -> config dir -> script dir), unknown key warnings, `FriendlyArgumentParser`, and mutual exclusion across `--comport`, `--vport`, and `--namedpipe`.
+- **TUI & Batch Mode:**
+  - Removed duplicate `TUI.start()`, added `threading.RLock()`, batched/throttled `IN`/`OUT` status redraws (50ms), disabled line-wrapping on status bars (`\033[?7l`/`\033[?7h`), prevented scrollback wipes on exit, and made `-b`/`--batch` suppress TUI and stdout output properly.
+- **Linux Command Mapping (`emu_commands.txt`):**
+  - Fixed Linux command mappings for `show running-services`, `show sudo-users`, `show admin-users`, and `show mount-points`.
+
+### Documentation & Configuration Templates
+- Added `README_Windows.md` (with `pytty.png`) covering Windows Named Pipes vs physical COM ports, `serial_bridge_0.0.8_LinWin.py --namedpipe COM2`, and PuTTY connection steps.
+- Updated `README.md`, `README_SoEServer.md`, `README_SoEClient.md`, `README_SoEBridge.md`, `README_serialemu.md`, `README_Config.md`, `SoE_SSL.md`, `soeserver.conf`, `soeclient.conf`, `soebridge.conf`, and `serial_emu.conf` to `0.0.8` and verified English spelling/consistency.
+
+---
+
+## [0.0.70] - 2026-02-04 (SoE Bridge)
+- Fixed `DEFAULT_CONFIG` vs CLI precedence, added overlapped Windows Named Pipe I/O and validation, and immediate shutdown on Ctrl+C.
+
+## [0.0.56] - 2026-02-03 (SoE Client)
+- Added `--cfgfile` configuration file option with CLI override support.
+- Prior fixes (`0.0.50`–`0.0.55`): `GET_KA_TIMEOUT` protocol response, `--ask` handshake ordering, Windows extended key conversion to ANSI sequences, raw byte counting, and ANSI pass-through for interactive CLIs.
+
+## [0.0.53] - 2026-02-04 (SoE Server)
+- Added Windows `--namedpipe` support, SSL context initialization at startup, basic packet fragmentation buffering, and CLI/argument validation.
+- Prior (`0.0.52b`): Configurable TUI scrollback buffer sizes (`--logbufferlines`, `--transferbufferlines`).

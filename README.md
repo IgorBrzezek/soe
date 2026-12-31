@@ -1,8 +1,8 @@
 # Serial over Ethernet (SoE) - Complete Documentation
 
 **Author:** Igor Brzezek  
-**Latest Version:** 0.0.70  
-**Last Updated:** February 5, 2026  
+**Latest Version:** 0.0.8  
+**Last Updated:** December 24, 2026  
 **Platform:** Windows / Linux (Cross-platform)
 
 ---
@@ -12,29 +12,27 @@
 1. [Project Overview](#project-overview)
 2. [System Architecture](#system-architecture)
 3. [Component Breakdown](#component-breakdown)
-4. [Use Cases](#use-cases)
-5. [Quick Start Guide](#quick-start-guide)
-6. [Installation](#installation)
-7. [Security Features](#security-features)
-8. [Protocol & Communication](#protocol--communication)
-9. [Configuration](#configuration)
-10. [Troubleshooting](#troubleshooting)
+4. [Quick Start Guide](#quick-start-guide)
+5. [Installation](#installation)
+6. [Security Features](#security-features)
+7. [Configuration Files](#configuration-files)
+8. [Troubleshooting](#troubleshooting)
 
 ---
 
 ## Project Overview
 
-**Serial over Ethernet (SoE)** is a robust, multi-threaded Python-based system designed to transparently bridge serial port communication over TCP/IP networks. It allows you to access serial devices (COM/TTY ports) from remote machines as if they were directly connected locally.
+**Serial over Ethernet (SoE)** is a multi-threaded Python-based system designed to transparently bridge serial port communication over TCP/IP networks. It allows you to access serial devices (COM/TTY ports) from remote machines as if they were directly connected locally.
 
 ### What is Serial over Ethernet?
 
 Serial over Ethernet encapsulates serial port data (typically used for connecting to legacy hardware like industrial controllers, network devices, and embedded systems) into standard TCP/IP packets, enabling:
 
 - **Remote Access:** Connect to serial devices from anywhere on the network
-- **Network Transparency:** Use standard networking infrastructure (LAN, WAN, VPN)
+- **Network Transparency:** Use standard networking infrastructure (IPv4, IPv6, LAN, WAN, VPN)
 - **Bi-directional Communication:** Full-duplex data transfer
-- **Security:** SSL/TLS encryption and password authentication
-- **Multiple Clients:** Support for multiple simultaneous remote connections (SoE Server architecture)
+- **Security:** TLS 1.2+ encryption and password authentication
+- **Queued Sequential Access:** Safely serves one active serial session at a time while additional clients queue cleanly on the TCP listen socket
 
 ### Why Use Serial over Ethernet?
 
@@ -87,11 +85,11 @@ The SoE system consists of **four main components** that work together in differ
 │           │ Serial Data (bidirectional)                             │
 │           ▼                                                         │
 │  ┌───────────────────────────────────────────┐                      │
-│  │ SoE SERVER (0.0.53)                       │                      │
+│  │ SoE SERVER (0.0.8)                        │                      │
 │  │                                           │                      │
-│  │ Listens on TCP port                       │                      │
+│  │ Listens on TCP port (IPv4 / IPv6)         │                      │
 │  │ Exposes IP:Port for clients               │                      │
-│  │ Supports SSL/TLS encryption               │                      │
+│  │ Supports TLS 1.2+ encryption              │                      │
 │  │ Password authentication                   │                      │
 │  │ Supports Named Pipes (Windows)            │                      │
 │  └────────────────┬──────────────────────────┘                      │
@@ -116,7 +114,7 @@ The SoE system consists of **four main components** that work together in differ
 │                │ │                │ │                │
 │ ┌────────────┐ │ │ ┌────────────┐ │ │ ┌────────────┐ │
 │ │ SoE CLIENT │ │ │ │ SoE CLIENT │ │ │ │ SoE BRIDGE │ │
-│ │ (0.0.56)   │ │ │ │ (0.0.56)   │ │ │ │ (0.0.70)   │ │
+│ │ (0.0.8)    │ │ │ │ (0.0.8)    │ │ │ │ (0.0.8)    │ │
 │ │            │ │ │ │            │ │ │ │            │ │
 │ │ Connects   │ │ │ │ Connects   │ │ │ │ Connects   │ │
 │ │ to server  │ │ │ │ to server  │ │ │ │ to server  │ │
@@ -125,17 +123,17 @@ The SoE system consists of **four main components** that work together in differ
 │       │        │ │       │        │ │       │        │
 │ ┌─────▼──────┐ │ │ ┌─────▼──────┐ │ │ ┌─────▼──────┐ │
 │ │ Built-in   │ │ │ │ Built-in   │ │ │ │ Creates    │ │
-│ │ Terminal   │ │ │ │ Terminal   │ │ │ │ Named Pipe │ │
-│ │ Emulator   │ │ │ │ Emulator   │ │ │ │ or uses    │ │
-│ │            │ │ │ │            │ │ │ │ COM port   │ │
+│ │ Terminal   │ │ │ │ Terminal   │ │ │ │ Virtual PTY│ │
+│ │ Emulator   │ │ │ │ Emulator   │ │ │ │ /Pipe/COM  │ │
+│ │            │ │ │ │            │ │ │ │            │ │
 │ │ User types │ │ │ │ User types │ │ │ │            │ │
 │ │ directly   │ │ │ │ directly   │ │ │ └─────┬──────┘ │
 │ └────────────┘ │ │ └────────────┘ │ │       │        │
 └────────────────┘ └────────────────┘ │ ┌─────▼──────┐ │
                                       │ │ External   │ │
                                       │ │ Terminal   │ │
-                                      │ │ (Putty/    │ │
-                                      │ │ MobaXterm) │ │
+                                      │ │ (Minicom/  │ │
+                                      │ │ Putty)     │ │
                                       │ └────────────┘ │
                                       └────────────────┘
 
@@ -143,91 +141,103 @@ KEY:
   ──────────────────────────────────────────────────────────────────────────────
   • SoE SERVER: Connects to physical serial port, exposes TCP/IP port
   • SoE CLIENT: Connects to server, has built-in terminal (no external app)
-  • SoE BRIDGE: Connects to server, creates named pipe/COM for external terminal
+  • SoE BRIDGE: Connects to server, creates virtual PTY/named pipe/COM for external terminal
 ```
 
 ---
 
 ## Component Breakdown
 
-### 1. **SoE Server** (`serial_server_0.0.53_LinWin.py`)
+### 1. **SoE Server** (`serial_server_0.0.8_LinWin.py`)
 
 #### Purpose
-Acts as a **TCP server** that listens for incoming connections and bridges a local serial port to remote clients.
+Acts as a **TCP server** that listens for incoming connections and bridges a local serial port to a remote client.
 
 #### Key Features
-- **Multi-client Support:** Multiple remote clients can connect simultaneously.
-- **Advanced TUI:** Split-screen interface showing system logs and real-time traffic.
-- **Custom Protocol:** Handshake protocol (`__#...#__`) for version exchange and keepalive.
-- **Flexible Configuration:** CLI arguments or INI-style config file (`soeserver.conf`).
-- **Cross-platform:** Works on Windows (COM1) and Linux (/dev/ttyS0).
+- **Full Serial Line Control:** Applies baud rate (`50`–`4000000`), data bits, parity, stop bits, and flow control (`N`, `X`, `H`/`R`, `D`) directly to the port.
+- **Advanced TUI:** Split-screen interface showing system logs and real-time traffic (`--showtransfer`).
+- **Robust Stream Protocol:** Handshake protocol (`__#...#__`) extracted cleanly from the byte stream even when commands are fragmented or combined with serial data.
+- **Flexible Configuration:** CLI arguments or INI-style config file (`--cfgfile`, `/etc/soe/soeserver.conf`, `./soeserver.conf`).
+- **Cross-platform:** Works on Windows (`COM1`) and Linux (`/dev/ttyS0`).
 - **Named Pipe Support:** (Windows) Can use Named Pipes (`--namedpipe`) instead of physical serial ports.
-- **Security:** SSL/TLS support and password protection.
+- **Security:** TLS 1.2+ support (`--secauto` with ephemeral temporary certs or `--sec`) and constant-time password protection (`--pwd`).
 
 #### Example Usage
 ```bash
 # Physical Serial Port
-python serial_server_0.0.53_LinWin.py --port 10001 --comport COM1 --baud 9600
+python serial_server_0.0.8_LinWin.py --port 10001 --comport COM1 --baud 9600 --line 8N1N
 
 # Windows Named Pipe
-python serial_server_0.0.53_LinWin.py --port 10001 --namedpipe MyPipe
+python serial_server_0.0.8_LinWin.py --port 10001 --namedpipe MyPipe
 ```
 
 ---
 
-### 2. **SoE Client** (`serial_client_0.0.56_LinWin.py`)
+### 2. **SoE Client** (`serial_client_0.0.8_LinWin.py`)
 
 #### Purpose
-Acts as a **terminal emulator** that connects to an SoE Server and provides an interactive serial console.
+Acts as a **terminal emulator** (and scriptable pipe client) that connects to an SoE Server and provides an interactive or automated serial console.
 
 #### Key Features
-- **User-Friendly Interface:** TUI with status line showing connection stats.
-- **Terminal Emulation:** Full support for ANSI escape sequences.
-- **Keyboard Support:** Handles extended keys (arrow keys, function keys).
-- **SSL/TLS:** Secure connections with automatic certificate validation options.
-- **Configuration:** CLI arguments or config file (`soeclient.conf`).
+- **Single-Loop Select Architecture:** Non-blocking network/terminal I/O with clean terminal restoration and accurate exit codes (`0` success, `1` error).
+- **User-Friendly Interface:** TUI with protected scrolling region and status lines showing connection stats and counters.
+- **Scripting Mode:** Works with non-TTY / piped `stdin` (automatic `LF` -> `CR` translation and configurable `--wait` receive window).
+- **Terminal Emulation:** Full byte pass-through for ANSI escape sequences, colors, and extended keys.
+- **SSL/TLS:** Secure TLS 1.2+ connections (`--secauto`, `--sec`) without external dependencies.
+- **Configuration:** CLI arguments or typed config file (`soeclient.conf`).
 
 #### Example Usage
 ```bash
-python serial_client_0.0.56_LinWin.py -H 192.168.1.10 -p 10001 --secauto
+# Interactive TUI session
+python serial_client_0.0.8_LinWin.py -H 192.168.1.10 -p 10001 --secauto
+
+# Scripted command execution
+printf "show version\n" | python serial_client_0.0.8_LinWin.py -H 192.168.1.10 -p 10001 --notui --wait 3
 ```
 
 ---
 
-### 3. **SoE Bridge** (`serial_bridge_0.0.70_LinWin.py`)
+### 3. **SoE Bridge** (`serial_bridge_0.0.8_LinWin.py`)
 
 #### Purpose
-Acts as a **TCP client** that connects to a remote SoE Server and bridges the connection to a **local** serial port or named pipe.
+Acts as a **TCP client** that connects to a remote SoE Server and bridges the connection to a **local** physical serial port, Linux virtual serial port (`--vport` PTY), or Windows named pipe.
 
 #### Key Features
-- **Flexible Local Interface:** Physical serial ports or Windows named pipes.
-- **Named Pipe Support:** Create virtual serial devices for VMs (QEMU, VMware).
-- **Advanced Logging:** Binary traffic logging for debugging.
-- **Custom Handshake:** Protocol negotiation with SoE Server.
-- **Configuration:** CLI arguments or config file (`soebridge.conf`).
+- **Flexible Local Interface:** Physical serial ports (`--comport`), Linux virtual PTY ports (`--vport`), or Windows named pipes (`--namedpipe`).
+- **Virtual Port Support:** Connect `minicom`, `picocom`, `screen`, or VMs directly to a remote serial device.
+- **Advanced Logging:** Thread-safe raw binary traffic logging (`--logdata`) and system logs (`--log`).
+- **Custom Handshake:** Stream-safe protocol negotiation with SoE Server and TLS 1.2+ support.
+- **Configuration:** CLI arguments or INI config file (`--cfgfile`, `/etc/soe/soebridge.conf`, `./soebridge.conf`).
 
 #### Example Usage
 ```bash
-# Bridge to local named pipe (e.g., for VM)
-python serial_bridge_0.0.70_LinWin.py -H 192.168.1.10 -p 10001 --namedpipe VMSerial
+# Linux virtual serial port for minicom
+python3 serial_bridge_0.0.8_LinWin.py -H 192.168.1.10 -p 10001 --vport /tmp/ttySOE0 --secauto --pwd MySecret
+
+# Bridge to Windows named pipe (e.g., for PuTTY on \\.\pipe\COM2 or VMs)
+python serial_bridge_0.0.8_LinWin.py -H 192.168.1.10 -p 10001 --namedpipe COM2 --secauto --pwd MySecret
 ```
+See [README_Windows.md](README_Windows.md) for the step-by-step Windows PuTTY & Named Pipe guide.
 
 ---
 
-### 4. **Serial Emulator** (`serial_emu.py`) (v0.0.7)
+### 4. **Serial Emulator** (`serial_emu.py`) (v0.0.8)
 
 #### Purpose
-Simulates a Cisco-like physical device (router/switch) on a serial port or named pipe. Useful for testing without real hardware.
+Simulates a Cisco-like physical device (router/switch) on a physical serial port, Linux/POSIX virtual PTY (`--vport`), or Windows named pipe. Useful for testing without real hardware.
 
 #### Key Features
-- **Cisco-like CLI:** Supports `enable`, `configure terminal`, `show running-config`, etc.
-- **System Integration:** Maps simulated commands to real OS commands (e.g., `show interfaces` -> `ipconfig`/`ip addr`).
-- **Dual Mode:** Can act as a physical device on a COM port or a Named Pipe.
+- **Cisco-like CLI:** Supports `enable`, `configure terminal`, `show running-config`, `Ctrl-Z`, Tab completion, and Up/Down command history.
+- **System Integration:** Maps simulated commands to real OS commands (e.g., `show interfaces` -> `ipconfig`/`ip addr show`).
+- **Triple Connectivity:** Acts as a simulated device on physical serial ports (`--comport`), Linux/POSIX virtual PTY ports (`--vport [PATH]`), or Windows Named Pipes (`--namedpipe`).
 - **Configuration:** `serial_emu.conf` and `emu_commands.txt`.
 
 #### Example Usage
 ```bash
-# Simulate a device on a Named Pipe
+# Simulate a device on a Linux/POSIX virtual serial port (PTY)
+python3 serial_emu.py --vport /tmp/ttyEMU0 --tui
+
+# Simulate a device on a Windows Named Pipe
 python serial_emu.py --namedpipe device-sim --tui
 ```
 
@@ -236,7 +246,7 @@ python serial_emu.py --namedpipe device-sim --tui
 ## Installation
 
 ### Prerequisites
-- **Python 3.6 or later**
+- **Python 3.6 or later** (tested on Python 3.9 and 3.13)
 - **pip** package manager
 
 ### Dependencies
@@ -250,6 +260,7 @@ pip install pyserial cryptography pywin32
 ```bash
 pip install pyserial cryptography
 ```
+*(Note: `cryptography` is only required on the Server when using `--secauto`. The Client uses only the Python standard library.)*
 
 ---
 
@@ -259,12 +270,12 @@ pip install pyserial cryptography
 
 1.  **Server Side (Computer A with Device on COM1):**
     ```bash
-    python serial_server_0.0.53_LinWin.py --port 10001 --comport COM1 --secauto --pwd MySecret
+    python serial_server_0.0.8_LinWin.py --port 10001 --comport COM1 --secauto --pwd MySecret
     ```
 
 2.  **Client Side (Computer B):**
     ```bash
-    python serial_client_0.0.56_LinWin.py -H <IP_OF_A> -p 10001 --secauto --pwd MySecret
+    python serial_client_0.0.8_LinWin.py -H <IP_OF_A> -p 10001 --secauto --pwd MySecret
     ```
 
 ---
@@ -275,7 +286,7 @@ pip install pyserial cryptography
 Use `--secauto` to automatically generate self-signed certificates or `--sec cert.pem,key.pem` for custom certificates.
 
 ### 2. Password Authentication
-Use `--pwd <password>` on both Server and Client/Bridge to enforce authentication.
+Use `--pwd <password>` on both Server and Client/Bridge to enforce constant-time password authentication.
 
 ---
 

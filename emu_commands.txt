@@ -43,7 +43,7 @@
 "show process-start-time","ps -eo pid,lstart","wmic process get Name,CreationDate"
 "show services-status","systemctl list-units --type=service","sc query state=all"
 "show services-running","systemctl list-units --type=service --state=running","sc query state= running"
-"show running-services","tasklist /svc","tasklist /svc"
+"show running-services","systemctl list-units --type=service --state=running","tasklist /svc"
 
 # GROUP 4: User & Security Management (10 commands)
 # ==============================================================================
@@ -51,12 +51,12 @@
 "show user-groups","groups","net user %USERNAME% | findstr \"Local Group\""
 "show user-id","id -u","net user %USERNAME%"
 "show login-history","last","query user"
-"show sudo-users","sudo -l -U %USERNAME%","net localgroup Administrators"
+"show sudo-users","sudo -l -n -U $USER 2>&1 || true","net localgroup Administrators"
 "show user-home","echo $HOME","echo %USERPROFILE%"
 "show user-shell","echo $SHELL","echo %COMSPEC%"
 "show user-path","echo $PATH","echo %PATH%"
 "show local-users","cat /etc/passwd","net user"
-"show admin-users","cat /etc/group | grep admin","net localgroup Administrators"
+"show admin-users","grep -E '^(sudo|admin|wheel):' /etc/group || true","net localgroup Administrators"
 
 # GROUP 5: Storage & File System (10 commands)
 # ==============================================================================
@@ -68,7 +68,7 @@
 "show disk-usage","df -h","wmic logicaldisk get Size,FreeSpace"
 "show volume-labels","blkid","wmic logicaldisk get VolumeName"
 "show partition-table","parted -l","diskpart /s list partition"
-"show mount-points","mount -t | grep -v \"type\"","mountvol"
+"show mount-points","mount | grep -v \"type\"","mountvol"
 "show disk-space","df -h","wmic logicaldisk get Size,FreeSpace"
 
 # GROUP 6: System Diagnostics & Boot (10 commands)
